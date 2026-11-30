@@ -198,33 +198,13 @@ export interface StockAttentionItem {
   state: string;
 }
 
-export interface Recommendation {
-  id: number;
-  ingredient_id: number;
-  ingredient_name: string;
-  base_unit?: string;
-  recommended_quantity: number;
-  reason: string;
-  status: string;
-}
 
 export interface DashboardOverview {
   summary: DashboardSummary;
   stock_attention: StockAttentionItem[];
-  recommendation_preview: Recommendation[] | null;
-  recommendation_status: string;
   alerts: DashboardAlert[];
 }
 
-export interface Forecast {
-  id: number;
-  forecast_date: string;
-  product_id: number;
-  product_name: string;
-  predicted_quantity: number;
-  confidence_score: number;
-  model_version: string;
-}
 
 export interface Anomaly {
   id: number;

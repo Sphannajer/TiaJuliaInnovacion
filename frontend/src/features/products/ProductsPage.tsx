@@ -8,24 +8,26 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { LoadingMessage } from "../../components/feedback/LoadingMessage";
 import { StockAdjustModal, StockEntryModal } from "./StockModals";
 import { ProductFormModal } from "./ProductFormModal";
+import { RidgeDailyPanel } from "../ai/RidgeDailyPanel";
 import { formatMoney } from "../../lib/currency";
 import { formatDate, formatTime } from "../../lib/dates";
 import { formatStock } from "../../lib/stock";
-import type { Ingredient, Movement, Paginated, Product, Recommendation } from "../../types";
+import type { Ingredient, Movement, Paginated, Product } from "../../types";
 
-type SubTab = "productos" | "insumos" | "movimientos" | "recomendaciones";
+type SubTab = "productos" | "insumos" | "movimientos" | "prediccion-ia";
 
 const SUBTABS: [SubTab, string][] = [
   ["productos", "Productos"],
   ["insumos", "Insumos"],
   ["movimientos", "Movimientos"],
-  ["recomendaciones", "Recomendaciones"],
+  ["prediccion-ia", "Predicción IA"],
 ];
 
 /** Pantalla 4 — Productos con subpestañas visibles (sección 17). */
 export function ProductsPage() {
   const params = new URLSearchParams(window.location.search);
-  const initial = (params.get("tab") as SubTab) || "productos";
+  const requestedTab = params.get("tab") as SubTab | null;
+  const initial = requestedTab && SUBTABS.some(([value]) => value === requestedTab) ? requestedTab : "productos";
   const [tab, setTab] = useState<SubTab>(initial);
 
   return (
@@ -51,7 +53,7 @@ export function ProductsPage() {
         {tab === "productos" && <ProductsTab />}
         {tab === "insumos" && <IngredientsTab />}
         {tab === "movimientos" && <MovementsTab />}
-        {tab === "recomendaciones" && <RecommendationsTab />}
+        {tab === "prediccion-ia" && <RidgeDailyPanel />}
       </div>
     </div>
   );
@@ -391,106 +393,3 @@ function MovementsTab() {
   );
 }
 
-/* ===================== Subpestaña Recomendaciones ===================== */
-
-function RecommendationsTab() {
-  const queryClient = useQueryClient();
-  const [detail, setDetail] = useState<Recommendation | null>(null);
-
-  const recommendations = useQuery({
-    queryKey: ["recommendations", "pendiente"],
-    queryFn: () => api.get<{ items: Recommendation[] }>("/purchase-recommendations?status=pendiente"),
-  });
-
-  const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: string }) =>
-      api.patch(`/purchase-recommendations/${id}/status`, { status }),
-    onSuccess: () => {
-      setDetail(null);
-      void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
-    },
-  });
-
-  const generate = useMutation({
-    mutationFn: () => api.post("/purchase-recommendations/generate"),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
-    },
-  });
-
-  const items = recommendations.data?.items ?? [];
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2>Recomendaciones de compra</h2>
-        <button className="btn btn-secondary" disabled={generate.isPending} onClick={() => generate.mutate()}>
-          {generate.isPending ? "Actualizando predicción…" : "Actualizar recomendaciones"}
-        </button>
-      </div>
-
-      {recommendations.isLoading && <LoadingMessage message="Cargando recomendaciones…" />}
-
-      {!recommendations.isLoading && items.length === 0 && (
-        <EmptyState
-          title="No hay recomendaciones pendientes."
-          description="Cuando el sistema detecte que un insumo no alcanzará para la demanda prevista, aparecerá aquí."
-        />
-      )}
-
-      <div className="stack mt-4">
-        {items.map((rec) => (
-          <div key={rec.id} className="card">
-            <h3>{rec.ingredient_name}</h3>
-            <p className="text-important-bold">
-              Comprar {rec.recommended_quantity.toLocaleString("es-PE")} {rec.base_unit}
-            </p>
-            <p className="text-secondary text-aux">{rec.reason}</p>
-            <div className="flex flex-wrap gap-2.5">
-              <button className="btn btn-secondary" onClick={() => setDetail(rec)}>
-                Ver detalle
-              </button>
-              <button
-                className="btn btn-green"
-                onClick={() => statusMutation.mutate({ id: rec.id, status: "realizada" })}
-              >
-                Marcar como realizada
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {detail && (
-        <Modal
-          title={`Recomendación para ${detail.ingredient_name}`}
-          onClose={() => setDetail(null)}
-          footer={
-            <>
-              <button
-                className="btn btn-secondary btn-large"
-                onClick={() => statusMutation.mutate({ id: detail.id, status: "descartada" })}
-              >
-                Descartar
-              </button>
-              <button
-                className="btn btn-primary btn-large"
-                onClick={() => statusMutation.mutate({ id: detail.id, status: "realizada" })}
-              >
-                Marcar como realizada
-              </button>
-            </>
-          }
-        >
-          <div className="stack">
-            <p className="text-important-bold">
-              Comprar {detail.recommended_quantity.toLocaleString("es-PE")} {detail.base_unit}
-            </p>
-            <p className="text-secondary">¿Por qué?</p>
-            <p>{detail.reason}</p>
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
-}

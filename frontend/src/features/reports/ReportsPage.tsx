@@ -10,7 +10,8 @@ import { SalesBarChart } from "../../components/charts/SalesBarChart";
 import { HorizontalRanking } from "../../components/charts/HorizontalRanking";
 import { formatMoney } from "../../lib/currency";
 import { formatDate } from "../../lib/dates";
-import type { Anomaly, Forecast, ReportPayments, ReportProducts, ReportSummary, SalesSeriesPoint } from "../../types";
+import type { Anomaly, ReportPayments, ReportProducts, ReportSummary, SalesSeriesPoint } from "../../types";
+import { RidgeDailyPanel } from "../ai/RidgeDailyPanel";
 
 type Period = "today" | "week" | "month" | "custom";
 type SubTab = "resumen" | "ventas" | "pagos" | "productos" | "stock" | "predicciones";
@@ -410,7 +411,6 @@ function StockTab({ from, to }: { from: string; to: string }) {
           unit_cost: number | null;
           created_at: string;
         }[];
-        recommendations: { pendiente: number; realizada: number };
       }>(`/reports/inventory?from=${from}&to=${to}`),
   });
 
@@ -475,13 +475,6 @@ function StockTab({ from, to }: { from: string; to: string }) {
           </table>
         )}
       </div>
-      <div className="card">
-        <h3>Recomendaciones</h3>
-        <p className="mt-2">
-          Pendientes: <strong>{data.recommendations.pendiente}</strong> · Realizadas:{" "}
-          <strong>{data.recommendations.realizada}</strong>
-        </p>
-      </div>
     </div>
   );
 }
@@ -490,14 +483,8 @@ function StockTab({ from, to }: { from: string; to: string }) {
 
 function ForecastsTab() {
   const queryClient = useQueryClient();
-  const from = new Date().toISOString().slice(0, 10);
-  const to = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const to = new Date().toISOString().slice(0, 10);
   const anomalyFrom = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-
-  const forecasts = useQuery({
-    queryKey: ["forecasts", from, to],
-    queryFn: () => api.get<{ items: Forecast[] }>(`/forecasts?from=${from}&to=${to}`),
-  });
 
   const anomalies = useQuery({
     queryKey: ["anomalies", anomalyFrom, to],
@@ -512,63 +499,12 @@ function ForecastsTab() {
     },
   });
 
-  const generate = useMutation({
-    mutationFn: () => api.post("/forecasts/generate"),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["forecasts"] });
-    },
-  });
-
-  const forecastItems = forecasts.data?.items ?? [];
   const anomalyItems = anomalies.data?.items ?? [];
-
-  /* Promedio de todas las predicciones para comparar tendencia (19.8) */
-  const avgPredicted = forecastItems.length > 0
-    ? forecastItems.reduce((sum, f) => sum + f.predicted_quantity, 0) / forecastItems.length
-    : 0;
 
   return (
     <div className="stack">
+      <RidgeDailyPanel />
       <div className="card">
-        <div className="flex-wrap-gap">
-          <h3>Predicción de ventas (próximos 7 días)</h3>
-          <button className="btn btn-secondary" disabled={generate.isPending} onClick={() => generate.mutate()}>
-            {generate.isPending ? "Actualizando recomendaciones…" : "Actualizar recomendaciones"}
-          </button>
-        </div>
-        {forecastItems.length === 0 ? (
-          <p className="text-secondary mt-4">
-            Todavía no hay suficientes ventas para calcular una predicción confiable. Necesitamos al menos 4 semanas de
-            datos.
-          </p>
-        ) : (
-          /* Lenguaje de negocio, nunca jerga técnica de ML (19.8) */
-          <ul className="anomaly-list mt-4">
-            {forecastItems.map((f) => {
-              const min = Math.round(f.predicted_quantity * 0.9);
-              const max = Math.round(f.predicted_quantity * 1.1);
-              const trend = f.predicted_quantity >= avgPredicted
-                ? "mayor que el promedio reciente"
-                : "menor que el promedio reciente";
-              return (
-                <li key={f.id} className="anomaly-item">
-                  <div className="flex-wrap-gap">
-                    <strong className="text-important">{formatDate(f.forecast_date)}</strong>
-                    <span className="badge badge-neutral">{f.product_name}</span>
-                  </div>
-                  <p className="mt-2 text-important">
-                    Se esperan <strong>{min}–{max}</strong> ventas
-                    <span className="text-secondary text-aux"> (tendencia {trend.toLowerCase()})</span>.
-                  </p>
-                  <ConfidenceMeter score={f.confidence_score} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      <div className="card mt-4">
         <h3>Anomalías</h3>
         {anomalyItems.length === 0 ? (
           <p className="text-secondary mt-4">No se detectaron ventas inusuales. Todo dentro de lo normal.</p>
@@ -583,8 +519,7 @@ function ForecastsTab() {
                 >
                   <div className="flex-wrap-gap">
                     <strong className="text-important">
-                      {formatDate(anomaly.detected_date)} ·{" "}
-                      {isDrop ? "Caída de ventas" : "Pico de ventas"}
+                      {formatDate(anomaly.detected_date)} · {isDrop ? "Caída de ventas" : "Pico de ventas"}
                     </strong>
                     {anomaly.is_reviewed ? (
                       <span className="badge badge-ok">Revisada</span>
@@ -721,29 +656,3 @@ function PdfExportModal({ from, to, onClose }: { from: string; to: string; onClo
   );
 }
 
-/* ===================== Barra de confianza de la predicción (19.8) ===================== */
-
-function ConfidenceMeter({ score }: { score: number }) {
-  const rounded = Math.round(score);
-  const low = rounded < 50;
-  const width = Math.min(100, Math.max(0, rounded));
-  return (
-    <div className="mt-3">
-      <div className="confidence">
-        <span className="text-aux font-bold text-ink-soft">Confianza</span>
-        <div className="confidence__track">
-          <div
-            className={`confidence__fill${low ? " confidence__fill--low" : ""}`}
-            style={{ width: `${width}%` }}
-          />
-        </div>
-        <span className="text-aux font-extrabold text-ink">{rounded}/100</span>
-      </div>
-      {low && (
-        <p className="text-aux text-secondary mt-1" role="note">
-          Predicción de baja confianza. Úsala solo como referencia.
-        </p>
-      )}
-    </div>
-  );
-}

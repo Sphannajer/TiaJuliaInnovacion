@@ -4,6 +4,7 @@ DROP TABLE IF EXISTS public.recipe_components CASCADE;
 DROP TABLE IF EXISTS public.product_option_groups CASCADE;
 DROP TABLE IF EXISTS public.order_details CASCADE;
 DROP TABLE IF EXISTS public.inventory_movements CASCADE;
+DROP TABLE IF EXISTS public.ai_daily_forecasts CASCADE;
 DROP TABLE IF EXISTS public.demand_forecasts CASCADE;
 DROP TABLE IF EXISTS public.sales_anomalies CASCADE;
 DROP TABLE IF EXISTS public.purchase_recommendations CASCADE;
@@ -123,15 +124,23 @@ CREATE TABLE public.inventory_movements (
     CONSTRAINT ck_inventory_movement_type CHECK (movement_type IN ('entrada', 'salida', 'ajuste'))
 );
 
-CREATE TABLE public.demand_forecasts (
+
+CREATE TABLE public.ai_daily_forecasts (
     id SERIAL PRIMARY KEY,
     forecast_date DATE NOT NULL,
-    product_id INTEGER REFERENCES public.products(id),
+    product_id INTEGER NOT NULL REFERENCES public.products(id),
+    sku VARCHAR(20) NOT NULL,
     predicted_quantity NUMERIC(10,2) NOT NULL,
-    confidence_score NUMERIC(5,2),
-    model_version VARCHAR(50),
+    units_to_review INTEGER NOT NULL,
+    probability NUMERIC(5,2),
+    model_version VARCHAR(80) NOT NULL,
+    training_origin VARCHAR(20) NOT NULL,
+    history_origin VARCHAR(20) NOT NULL,
+    result_type VARCHAR(40) NOT NULL,
+    input_features JSONB NOT NULL,
+    warning TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_forecast_date_product UNIQUE (forecast_date, product_id)
+    CONSTRAINT uq_ai_daily_forecast_date_product UNIQUE (forecast_date, product_id)
 );
 
 CREATE TABLE public.sales_anomalies (
@@ -145,14 +154,6 @@ CREATE TABLE public.sales_anomalies (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE public.purchase_recommendations (
-    id SERIAL PRIMARY KEY,
-    ingredient_id INTEGER REFERENCES public.ingredients(id),
-    recommended_quantity NUMERIC(10,2) NOT NULL,
-    reason TEXT,
-    status VARCHAR(20) NOT NULL DEFAULT 'pendiente',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
 
 CREATE TABLE public.recipe_components (
     id SERIAL PRIMARY KEY,
@@ -177,11 +178,12 @@ CREATE TABLE public.alembic_version (
     version_num VARCHAR(32) PRIMARY KEY
 );
 
+CREATE INDEX idx_ai_daily_forecasts_date
+    ON public.ai_daily_forecasts (forecast_date);
+
 CREATE INDEX idx_anomalies_date
     ON public.sales_anomalies (detected_date);
 
-CREATE INDEX idx_forecasts_product_date
-    ON public.demand_forecasts (product_id, forecast_date);
 
 CREATE INDEX idx_inventory_movements_ingredient_date
     ON public.inventory_movements (ingredient_id, created_at);
@@ -201,7 +203,5 @@ CREATE INDEX idx_orders_payment_method
 CREATE INDEX idx_orders_status_created_at
     ON public.orders (status, created_at);
 
-CREATE INDEX idx_purchase_recommendations_status
-    ON public.purchase_recommendations (status);
 
 COMMIT;

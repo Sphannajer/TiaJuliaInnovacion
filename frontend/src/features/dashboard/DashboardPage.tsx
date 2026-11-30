@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Banknote, Smartphone, TrendingDown, TrendingUp } from "lucide-react";
 import { api } from "../../lib/api";
+import { RidgeDailyPanel } from "../ai/RidgeDailyPanel";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Modal } from "../../components/ui/Modal";
 import { SalesBarChart } from "../../components/charts/SalesBarChart";
@@ -150,29 +151,8 @@ export function DashboardPage() {
           </Link>
         </section>
 
-        {/* C. Compra recomendada */}
-        <section className="card border-t-4 border-t-brand-green" aria-label="Compra recomendada">
-          <h2 className="card-title">Compra recomendada</h2>
-          <p className="text-aux text-secondary">Para los próximos 7 días</p>
-          {data.recommendation_status !== "ok" || !data.recommendation_preview || data.recommendation_preview.length === 0 ? (
-            <p className="text-secondary mt-4">
-              Todavía no hay suficientes ventas para calcular una recomendación confiable. Necesitamos al menos 4
-              semanas de datos.
-            </p>
-          ) : (
-            <ul className="stock-list mt-4">
-              {data.recommendation_preview.slice(0, 3).map((rec) => (
-                <li key={rec.id} className="stock-item">
-                  <span className="stock-name">{rec.ingredient_name}</span>
-                  <span>Comprar {rec.recommended_quantity.toLocaleString("es-PE")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link className="btn btn-secondary btn-block mt-4" to="/products?tab=recomendaciones">
-            Ver recomendación completa
-          </Link>
-        </section>
+        {/* C. Predicción diaria con IA */}
+        <RidgeDailyPanel compact />
       </div>
 
       {/* Gráfico principal (10.2) */}

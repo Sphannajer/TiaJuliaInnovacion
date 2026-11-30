@@ -9,11 +9,6 @@ from app.domain.services.inventory import (
     stock_state,
     low_stock_ingredients,
 )
-from app.domain.services.recommendations import (
-    recommend_purchase_quantity,
-    build_recommendation_reason,
-    unit_rounding,
-)
 
 __all__ = [
     "AssemblyOption",
@@ -24,7 +19,4 @@ __all__ = [
     "consumption_for_detail",
     "stock_state",
     "low_stock_ingredients",
-    "recommend_purchase_quantity",
-    "build_recommendation_reason",
-    "unit_rounding",
 ]

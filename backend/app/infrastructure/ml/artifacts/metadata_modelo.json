@@ -1,0 +1,24 @@
+{
+  "version": "PROY-2026-11-26-41217ed455f0",
+  "sha256": "41217ed455f0daa42f3cd73dcf65cf846f626e5866ad07f6fab7852106fbd448",
+  "entrenamiento": "simulado",
+  "horizonte_dias": 1,
+  "features": [
+    "producto_id",
+    "categoria",
+    "dia_semana",
+    "mes",
+    "fin_semana",
+    "temporada_verano",
+    "lag_1",
+    "lag_7",
+    "promedio_7d"
+  ],
+  "ganador": "APF3 corregido",
+  "criterio": "MAE validacion sintetica; empate conserva base",
+  "parametros": {
+    "modelo__alpha": 1
+  },
+  "delta_vs_corregido_pct": 0.0,
+  "mejora_vs_ingenuo_pct": 21.706190082488348
+}

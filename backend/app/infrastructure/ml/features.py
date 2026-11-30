@@ -1,44 +1,14 @@
-"""Feature engineering for ML models (secciones 30.1 y 31).
-
-Datasets are built from paid orders only; cancelled orders never count.
-All features are deterministic given the data.
-"""
-
-from datetime import date, timedelta
-from decimal import Decimal
+"""Feature engineering exclusivo para detección de anomalías de ventas."""
 
 import pandas as pd
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.infrastructure.db.models import OrderDetailModel, OrderModel
-
-
-def product_daily_sales(db: Session, product_id: int | None = None) -> pd.DataFrame:
-    """Aggregation by product_id + business date (Lima tz handled by SQL date())."""
-    stmt = (
-        select(
-            OrderDetailModel.product_id.label("product_id"),
-            func.date(OrderModel.created_at).label("day"),
-            func.sum(OrderDetailModel.quantity).label("quantity_sold"),
-        )
-        .join(OrderModel, OrderDetailModel.order_id == OrderModel.id)
-        .where(OrderModel.status == "pagado")
-        .group_by(OrderDetailModel.product_id, func.date(OrderModel.created_at))
-    )
-    if product_id is not None:
-        stmt = stmt.where(OrderDetailModel.product_id == product_id)
-    rows = db.execute(stmt).all()
-    frame = pd.DataFrame(rows, columns=["product_id", "day", "quantity_sold"])
-    if frame.empty:
-        return frame
-    frame["day"] = pd.to_datetime(frame["day"])
-    frame["quantity_sold"] = frame["quantity_sold"].astype(float)
-    return frame
+from app.infrastructure.db.models import OrderModel
 
 
 def daily_sales_totals(db: Session) -> pd.DataFrame:
-    """Total sales per day: total amount, paid orders count, average ticket."""
+    """Total diario, órdenes pagadas y ticket promedio."""
     stmt = (
         select(
             func.date(OrderModel.created_at).label("day"),
@@ -61,22 +31,8 @@ def daily_sales_totals(db: Session) -> pd.DataFrame:
     return frame
 
 
-def add_calendar_features(frame: pd.DataFrame) -> pd.DataFrame:
-    """day_of_week, is_friday, is_weekend, week_of_year plus lag/rolling features."""
-    frame = frame.sort_values("day").copy()
-    day_index = frame["day"].dt.dayofweek
-    frame["day_of_week"] = day_index
-    frame["is_friday"] = (day_index == 4).astype(int)
-    frame["is_weekend"] = (day_index >= 5).astype(int)
-    frame["week_of_year"] = frame["day"].dt.isocalendar().week.astype(int)
-    frame["lag_7"] = frame["quantity_sold"].shift(7)
-    frame["rolling_mean_7"] = frame["quantity_sold"].shift(1).rolling(7, min_periods=1).mean()
-    frame["rolling_mean_28"] = frame["quantity_sold"].shift(1).rolling(28, min_periods=1).mean()
-    return frame
-
-
 def add_sales_features(frame: pd.DataFrame) -> pd.DataFrame:
-    """Features for anomaly detection on daily totals."""
+    """Features temporales para Isolation Forest sobre ventas diarias."""
     frame = frame.sort_values("day").copy()
     day_index = frame["day"].dt.dayofweek
     frame["day_of_week"] = day_index
@@ -91,15 +47,9 @@ def add_sales_features(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def daily_by_dow_baseline(sales_frame: pd.DataFrame) -> pd.DataFrame:
-    """Mean sales per day-of-week over history, used to describe anomalies."""
+    """Promedio histórico de ventas por día de semana."""
     if sales_frame.empty:
         return pd.DataFrame(columns=["day_of_week", "mean_total"])
     frame = sales_frame.copy()
     frame["day_of_week"] = frame["day"].dt.dayofweek
     return frame.groupby("day_of_week")["sales_total"].mean().reset_index()
-
-
-def next_week_days(from_day: date | None = None) -> list[date]:
-    """The 7 days after today (business forecast horizon)."""
-    reference = from_day or date.today()
-    return [reference + timedelta(days=offset) for offset in range(1, 8)]

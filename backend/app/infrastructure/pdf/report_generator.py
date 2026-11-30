@@ -26,7 +26,7 @@ from reportlab.platypus import (
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.infrastructure.db.models import DemandForecastModel, SalesAnomalyModel
+from app.infrastructure.db.models import AIDailyForecastModel, SalesAnomalyModel
 from app.infrastructure.db.repositories import inventory_repo as inv_repo
 
 BRAND_RED = colors.HexColor("#C92429")
@@ -229,34 +229,34 @@ def generate_report_pdf(
             rows.append(["—", "—", "—", "—", "Sin insumos bajo mínimo"])
         story.append(_zebra(rows, widths=[4 * cm, 3 * cm, 3.5 * cm, 3.5 * cm, 4 * cm]))
 
-        story.append(_section_title("Recomendaciones pendientes"))
-        rec_rows = [["Insumo", "Comprar", "Motivo"]]
-        for rec in inv_repo.pending_recommendations(db, status="pendiente"):
-            name = rec.ingredient.name if rec.ingredient else "—"
-            rec_rows.append([name, f"{Decimal(rec.recommended_quantity).normalize()}", (rec.reason or "")[:140]])
-        if len(rec_rows) == 1:
-            rec_rows.append(["—", "—", "Sin recomendaciones pendientes"])
-        story.append(_zebra(rec_rows, widths=[3.5 * cm, 2.5 * cm, 12 * cm]))
 
-    # 9. Predicciones y anomalías
+    # 9. Predicción diaria de IA
     if "forecasts" in sections:
-        story.append(_section_title("Predicciones (próximos días)"))
+        story.append(_section_title("Predicción diaria de ventas — Ridge IA"))
         forecasts = list(
-            db.scalars(select(DemandForecastModel).order_by(DemandForecastModel.forecast_date).limit(40))
+            db.scalars(
+                select(AIDailyForecastModel)
+                .where(AIDailyForecastModel.forecast_date >= from_day)
+                .where(AIDailyForecastModel.forecast_date <= to_day)
+                .order_by(AIDailyForecastModel.forecast_date.desc(), AIDailyForecastModel.product_id)
+                .limit(40)
+            )
         )
-        rows = [["Fecha", "Producto", "Cantidad prevista", "Confianza"]]
+        rows = [["Fecha", "Producto", "SKU", "Ventas previstas", "Unidades a revisar"]]
         for forecast in forecasts:
             rows.append(
                 [
                     forecast.forecast_date.strftime("%d/%m/%Y"),
                     forecast.product.name if forecast.product else "—",
+                    forecast.sku,
                     f"{Decimal(forecast.predicted_quantity).normalize()}",
-                    str(Decimal(forecast.confidence_score or 0).normalize()),
+                    str(forecast.units_to_review),
                 ]
             )
         if len(rows) == 1:
-            rows.append(["—", "—", "—", "Sin predicciones: registran al menos 4 semanas de ventas."])
-        story.append(_zebra(rows, widths=[3 * cm, 6 * cm, 4 * cm, 5 * cm]))
+            rows.append(["—", "Sin predicciones IA en el periodo", "—", "—", "—"])
+        story.append(_zebra(rows, widths=[2.5 * cm, 4.5 * cm, 2 * cm, 4 * cm, 4 * cm]))
+        story.append(_paragraph("Modelo entrenado con datos simulados. Estimación no vinculante, sin probabilidad calibrada y sin compras automáticas.", size=9))
 
     if "anomalies" in sections:
         story.append(_section_title("Anomalías"))

@@ -10,7 +10,6 @@ from app.core.config import settings
 from app.domain.enums import StockState
 from app.domain.services.inventory import stock_state
 from app.infrastructure.db.models import (
-    DemandForecastModel,
     OrderModel,
     PaymentMethodModel,
     SalesAnomalyModel,
@@ -182,18 +181,6 @@ def alerts(db: Session) -> list[dict]:
                 "message": f"{item['name']} llegó al stock mínimo: quedan {stock.normalize()} {unit}.",
                 "action": "Ver stock",
                 "link": "/products?tab=insumos",
-            }
-        )
-    forecast_count = db.scalar(select(func.count(DemandForecastModel.id)))
-    if forecast_count:
-        result.append(
-            {
-                "id": "forecast-update",
-                "type": "forecast",
-                "icon": "i",
-                "message": "Predicción del fin de semana actualizada.",
-                "action": "Ver",
-                "link": "/reports?tab=predicciones",
             }
         )
     return result[:4]

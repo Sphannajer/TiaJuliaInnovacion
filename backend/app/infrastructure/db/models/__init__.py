@@ -230,24 +230,33 @@ class InventoryMovementModel(Base):
     ingredient: Mapped[IngredientModel | None] = relationship(back_populates="movements")
 
 
-class DemandForecastModel(Base):
-    __tablename__ = "demand_forecasts"
+class AIDailyForecastModel(Base):
+    """Persisted Ridge inference for a product and Lima business date."""
+
+    __tablename__ = "ai_daily_forecasts"
     __table_args__ = (
-        UniqueConstraint("forecast_date", "product_id", name="uq_forecast_date_product"),
-        Index("idx_forecasts_product_date", "product_id", "forecast_date"),
+        UniqueConstraint("forecast_date", "product_id", name="uq_ai_daily_forecast_date_product"),
+        Index("idx_ai_daily_forecasts_date", "forecast_date"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     forecast_date: Mapped[object] = mapped_column(Date, nullable=False)
-    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), nullable=False)
+    sku: Mapped[str] = mapped_column(String(20), nullable=False)
     predicted_quantity: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    confidence_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    model_version: Mapped[str | None] = mapped_column(String(50))
+    units_to_review: Mapped[int] = mapped_column(Integer, nullable=False)
+    probability: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    model_version: Mapped[str] = mapped_column(String(80), nullable=False)
+    training_origin: Mapped[str] = mapped_column(String(20), nullable=False)
+    history_origin: Mapped[str] = mapped_column(String(20), nullable=False)
+    result_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    input_features: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    warning: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    product: Mapped[ProductModel | None] = relationship()
+    product: Mapped[ProductModel] = relationship()
 
 
 class SalesAnomalyModel(Base):
@@ -264,22 +273,6 @@ class SalesAnomalyModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-
-
-class PurchaseRecommendationModel(Base):
-    __tablename__ = "purchase_recommendations"
-    __table_args__ = (Index("idx_purchase_recommendations_status", "status"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    ingredient_id: Mapped[int | None] = mapped_column(ForeignKey("ingredients.id"))
-    recommended_quantity: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
-    reason: Mapped[str | None] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(20), default="pendiente", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-
-    ingredient: Mapped[IngredientModel | None] = relationship()
 
 
 class RecipeComponentModel(Base):
@@ -334,9 +327,8 @@ __all__ = [
     "OrderModel",
     "OrderDetailModel",
     "InventoryMovementModel",
-    "DemandForecastModel",
+    "AIDailyForecastModel",
     "SalesAnomalyModel",
-    "PurchaseRecommendationModel",
     "RecipeComponentModel",
     "SyncRequestModel",
 ]

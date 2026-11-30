@@ -17,10 +17,6 @@ from app.domain.services.pricing import (
     compute_detail_pricing,
     compute_order_total,
 )
-from app.domain.services.recommendations import (
-    recommend_purchase_quantity,
-    unit_rounding,
-)
 
 
 def _opt(id_: int, name: str, extra: str) -> AssemblyOption:
@@ -179,17 +175,3 @@ class TestConsumption:
         ]
         assert consumption_for_detail(recipe, 2, set(), None, "familiar")[1] == Decimal("0.500")
 
-    def test_consumo_no_negativo_y_redondeo_recomendacion(self):
-        """32: nunca negativa; kg a pasos de 0.5."""
-        recommended = recommend_purchase_quantity(
-            current_stock=Decimal("3.2"),
-            min_stock_alert=Decimal("5"),
-            expected_consumption=Decimal("6.1"),
-            base_unit="kg",
-        )
-        assert recommended >= 0
-        # 6.1 + 5 (reserva) - 3.2 = 7.9 -> redondeado a pasos de 0.5 kg (ejemplo del spec: 8 kg)
-        assert recommended == Decimal("8.000")
-        assert unit_rounding("kg", Decimal("6.3")) == Decimal("6.500")
-        assert unit_rounding("kg", Decimal("0")) == Decimal("0")
-        assert recommend_purchase_quantity(Decimal("50"), Decimal("5"), Decimal("1"), "kg") == Decimal("0")

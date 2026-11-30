@@ -1,4 +1,4 @@
-"""Endpoints del dashboard (sección 27.6)."""
+"""Endpoints del dashboard."""
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -41,23 +41,9 @@ def alerts(db: Session = Depends(get_db)):
 
 @router.get("/dashboard/overview")
 def overview(period: str = Query(default="today"), db: Session = Depends(get_db)):
-    """Single payload for the dashboard home screen."""
-    from app.infrastructure.ml.recommendations_engine import generate_recommendations
-
-    summary = dashboard_use_case.dashboard_summary(db, period)
-    stock = dashboard_use_case.stock_attention(db, limit=3)
-    alerts = dashboard_use_case.alerts(db)
-
-    recommendations, recommendation_status = [], "ok"
-    try:
-        recommendations = generate_recommendations(db, days=7)[:3]
-    except Exception:
-        recommendation_status = "unavailable"
-
+    """Payload operativo: ventas, stock crítico y alertas no predictivas."""
     return {
-        "summary": summary,
-        "stock_attention": stock,
-        "recommendation_preview": recommendations,
-        "recommendation_status": recommendation_status,
-        "alerts": alerts,
+        "summary": dashboard_use_case.dashboard_summary(db, period),
+        "stock_attention": dashboard_use_case.stock_attention(db, limit=3),
+        "alerts": dashboard_use_case.alerts(db),
     }

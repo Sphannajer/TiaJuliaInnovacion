@@ -9,25 +9,18 @@
 - Se persisten expected_value y actual_value.
 """
 
-import logging
-from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
-import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sqlalchemy.orm import Session
 
 from app.domain.ports import AnomalyFound
-from app.infrastructure.ml.demand_forecast import LinearDemandForecaster, persist_forecasts
 from app.infrastructure.ml.features import (
     add_sales_features,
     daily_by_dow_baseline,
     daily_sales_totals,
 )
-from app.infrastructure.ml.model_store import model_version, save_model
-
-logger = logging.getLogger("tia_julia.ml")
 
 ANOMALY_FEATURES = [
     "sales_total",
@@ -144,23 +137,3 @@ def persist_anomalies(db: Session, anomalies: list[AnomalyFound]) -> int:
     db.commit()
     return saved
 
-
-def run_training(version_day: date | None = None) -> dict:
-    """Full training run: demand models + anomaly detection + persistence."""
-    from app.core.database import SessionLocal
-
-    with SessionLocal() as db:
-        forecaster = LinearDemandForecaster(db)
-        demand = forecaster.train_all(version_day)
-        anomalies = detect_anomalies(db)
-        saved_anomalies = persist_anomalies(db, anomalies)
-        bundle = forecaster.forecast_next_week()
-        saved_forecasts = persist_forecasts(db, bundle)
-        return {
-            "demand": demand,
-            "anomalies_detected": len(anomalies),
-            "anomalies_saved": saved_anomalies,
-            "forecasts_saved": saved_forecasts,
-            "forecast_status": bundle.status,
-            "model_version": model_version("tia-julia", version_day),
-        }

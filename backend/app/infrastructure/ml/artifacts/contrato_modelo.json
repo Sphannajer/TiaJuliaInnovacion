@@ -1,0 +1,89 @@
+{
+  "version_contrato": "1.0",
+  "horizonte_dias": 1,
+  "estado": "inferencia local probada; integración FastAPI pendiente",
+  "entrada": {
+    "producto_id": "SKU analítico permitido",
+    "fecha_objetivo": "YYYY-MM-DD",
+    "origen_historial": "real | simulado",
+    "historial_7d": "array de 7 pares fecha YYYY-MM-DD y cantidad entera no negativa, consecutivos y anteriores al objetivo"
+  },
+  "salida": {
+    "cantidad_prevista": "number >= 0",
+    "unidades_a_revisar": "integer >= 0",
+    "probabilidad": "null: regresión sin probabilidad calibrada",
+    "modelo_version": "string",
+    "entrada_features": "object",
+    "tipo_resultado": "estimacion_no_vinculante",
+    "origen_entrenamiento": "simulado",
+    "origen_historial": "real | simulado"
+  },
+  "modelo": {
+    "version": "PROY-2026-11-26-41217ed455f0",
+    "sha256": "41217ed455f0daa42f3cd73dcf65cf846f626e5866ad07f6fab7852106fbd448",
+    "entrenamiento": "simulado",
+    "horizonte_dias": 1,
+    "features": [
+      "producto_id",
+      "categoria",
+      "dia_semana",
+      "mes",
+      "fin_semana",
+      "temporada_verano",
+      "lag_1",
+      "lag_7",
+      "promedio_7d"
+    ],
+    "ganador": "APF3 corregido",
+    "criterio": "MAE validacion sintetica; empate conserva base",
+    "parametros": {
+      "modelo__alpha": 1
+    },
+    "delta_vs_corregido_pct": 0.0,
+    "mejora_vs_ingenuo_pct": 21.706190082488348
+  },
+  "catalogo": [
+    {
+      "producto_id": "JUG001",
+      "producto": "Jugo clásico",
+      "categoria": "jugos"
+    },
+    {
+      "producto_id": "JUG002",
+      "producto": "Jugo especial",
+      "categoria": "jugos"
+    },
+    {
+      "producto_id": "JUG003",
+      "producto": "Jugo surtido",
+      "categoria": "jugos"
+    },
+    {
+      "producto_id": "JUG004",
+      "producto": "Jugo de papaya",
+      "categoria": "jugos"
+    },
+    {
+      "producto_id": "EMP001",
+      "producto": "Empanada",
+      "categoria": "empanadas"
+    },
+    {
+      "producto_id": "GEL001",
+      "producto": "Gelatina",
+      "categoria": "gelatinas"
+    },
+    {
+      "producto_id": "PAN001",
+      "producto": "Pan",
+      "categoria": "panes"
+    },
+    {
+      "producto_id": "QUE001",
+      "producto": "Queque",
+      "categoria": "queques"
+    }
+  ],
+  "backend_objetivo": "adaptar POST /forecasts/generate o ruta específica de horizonte diario; persistir en tabla y log de inferencia",
+  "degradacion": "rechazar datos inválidos o insuficientes, informar y revisión manual; no inventar compras"
+}

@@ -12,7 +12,7 @@ Diseñado con prioridad para **Sra. Olga (60+)**: tablet horizontal 1024×768, t
 |---|---|
 | Frontend | React 18 + TypeScript + Vite, **Tailwind CSS v4**, React Router, TanStack Query, Zustand, Chart.js, Lucide, PWA (vite-plugin-pwa) |
 | Backend | FastAPI + Pydantic v2, SQLAlchemy 2.x, Alembic, PostgreSQL (psycopg 3) |
-| ML | scikit-learn (Regresión Lineal + Isolation Forest), pandas, joblib |
+| ML | scikit-learn (Ridge IA preentrenado + Isolation Forest), pandas, joblib |
 | PDF | ReportLab (+ matplotlib para gráficos rasterizados) |
 | Offline | IndexedDB (`idb`) + Service Worker + cola FIFO con Idempotency-Key |
 
@@ -48,7 +48,7 @@ tiajulia/
     │   ├── infrastructure/    # db (models+repositories), ml, pdf, sync
     │   ├── presentation/      # routers FastAPI /api/v1
     │   └── tests/             # pytest unit + integración
-    ├── scripts/               # seed.py, generate_demo_sales.py, train_models.py
+    ├── scripts/               # seed.py, generate_demo_sales.py
     ├── models/                # modelos ML entrenados (joblib)
     └── app/infrastructure/db/migrations/  # migraciones Alembic
 ```
@@ -78,7 +78,7 @@ cp .env.example .env            # ajusta credenciales
 alembic upgrade head
 python scripts/seed.py          # catálogo demo idempotente
 python scripts/generate_demo_sales.py   # 12 semanas, seed(42)
-python scripts/train_models.py  # Regresión + Isolation Forest
+# Ridge IA viene preentrenado en app/infrastructure/ml/artifacts; no requiere entrenamiento al desplegar.
 uvicorn app.main:app --reload --port 8000
 ```
 

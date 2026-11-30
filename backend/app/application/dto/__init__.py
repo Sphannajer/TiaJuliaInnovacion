@@ -331,8 +331,6 @@ class StockAttentionItem(BaseModel):
 class DashboardResponse(BaseModel):
     summary: DashboardSummaryDTO
     stock_attention: list[StockAttentionItem]
-    recommendation_preview: list[dict] | None = None
-    recommendation_status: str = "ok"
     alerts: list[DashboardAlertDTO]
 
 
@@ -349,16 +347,6 @@ class MovementDTO(BaseModel):
     created_at: Any = None
 
 
-class ForecastDTO(BaseModel):
-    id: int | None = None
-    forecast_date: date
-    product_id: int | None
-    product_name: str | None = None
-    predicted_quantity: Decimal
-    confidence_score: Decimal | None
-    model_version: str | None = None
-
-
 class AnomalyDTO(BaseModel):
     id: int
     detected_date: date
@@ -367,19 +355,6 @@ class AnomalyDTO(BaseModel):
     expected_value: Decimal | None
     actual_value: Decimal | None
     is_reviewed: bool
-
-
-class RecommendationDTO(BaseModel):
-    id: int
-    ingredient_id: int | None
-    ingredient_name: str | None = None
-    recommended_quantity: Decimal
-    reason: str | None
-    status: str
-
-
-class RecommendationStatusUpdate(BaseModel):
-    status: Literal["pendiente", "realizada", "descartada"]
 
 
 class ReportSummaryDTO(BaseModel):
@@ -414,7 +389,6 @@ class ReportProductsDTO(BaseModel):
 class ReportInventoryDTO(BaseModel):
     low_stock: list[dict]
     purchases: list[dict]
-    recommendations: dict
 
 
 class PDFRequest(BaseModel):

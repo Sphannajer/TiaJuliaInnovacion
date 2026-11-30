@@ -12,7 +12,6 @@ from app.infrastructure.db.models import (
     IngredientModel,
     InventoryMovementModel,
     OrderModel,
-    PurchaseRecommendationModel,
 )
 from app.infrastructure.db.repositories import inventory_repo
 
@@ -117,10 +116,7 @@ def report_inventory(db: Session, from_day: date, to_day: date) -> dict:
         }
         for m in purchases
     ]
-    pending = inventory_repo.pending_recommendations(db, "pendiente")
-    done = inventory_repo.pending_recommendations(db, "realizada")
     return {
         "low_stock": low_stock,
         "purchases": purchase_rows,
-        "recommendations": {"pendiente": len(pending), "realizada": len(done)},
     }

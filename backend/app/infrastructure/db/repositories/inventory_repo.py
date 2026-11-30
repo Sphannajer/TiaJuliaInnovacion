@@ -9,14 +9,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.infrastructure.db.models import (
-    DemandForecastModel,
     IngredientModel,
     InventoryMovementModel,
     OrderDetailModel,
     OrderModel,
     PaymentMethodModel,
     ProductModel,
-    PurchaseRecommendationModel,
     SalesAnomalyModel,
 )
 
@@ -124,30 +122,6 @@ def purchases_in_period(db: Session, start: datetime, end: datetime) -> list[Inv
     )
     return list(db.scalars(stmt))
 
-
-def pending_recommendations(db: Session, status: str | None = None) -> list[PurchaseRecommendationModel]:
-    stmt = (
-        select(PurchaseRecommendationModel)
-        .options()
-        .order_by(PurchaseRecommendationModel.created_at.desc())
-    )
-    if status:
-        stmt = stmt.where(PurchaseRecommendationModel.status == status)
-    return list(db.scalars(stmt))
-
-
-def get_recommendation(db: Session, recommendation_id: int) -> PurchaseRecommendationModel | None:
-    return db.get(PurchaseRecommendationModel, recommendation_id)
-
-
-def list_forecasts(db: Session, start: date, end: date) -> list[DemandForecastModel]:
-    stmt = (
-        select(DemandForecastModel)
-        .where(DemandForecastModel.forecast_date >= start)
-        .where(DemandForecastModel.forecast_date <= end)
-        .order_by(DemandForecastModel.forecast_date, DemandForecastModel.product_id)
-    )
-    return list(db.scalars(stmt))
 
 
 def list_anomalies(db: Session, start: date, end: date) -> list[SalesAnomalyModel]:
